@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Step Tempo • Metronome, Stopwatch & Interval Timer</title>
+  <style>
+    /* ==========================================================================
+       Theme Variables (Dark default, Light alternate)
+       ========================================================================== */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0e14;
+      --surface: #141923;
+      --surface-elevated: #1c2331;
+      --border: #263042;
+      --text: #f3f6fb;
+      --text-muted: #93a1b8;
+      --accent: #38bdf8;       /* Sky Cyan */
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-beat: #f59e0b;  /* Amber for beat 1 */
+      --accent-beat-soft: rgba(245, 158, 11, 0.18);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.16);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.15);
+      --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+      --flash-bg: rgba(16, 185, 129, 0.22);
+      --flash-border: #10b981;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-elevated: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --accent-beat: #d97706;
+      --accent-beat-soft: rgba(217, 119, 6, 0.15);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.14);
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.12);
+      --shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.12);
+      --flash-bg: rgba(5, 150, 105, 0.18);
+      --flash-border: #059669;
+    }
+
+    /* ==========================================================================
+       Reset & Base Layout
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100dvh;
+      line-height: 1.4;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Prevent accidental text selection & double-tap zoom on buttons */
+    button, .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 16px 120px; /* extra bottom padding for sticky controls on mobile */
+    }
+
+    @media (min-width: 768px) {
+      .app-container {
+        padding: 24px 24px 48px;
+      }
+    }
+
+    /* ==========================================================================
+       Header
+       ========================================================================== */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .pill-btn.active .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px var(--success-soft);
+    }
+
+    .pill-btn.unsupported {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    /* ==========================================================================
+       Alert Banner (for Interval Change!)
+       ========================================================================== */
+    .interval-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--success);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
+      max-height: 0;
+      overflow: hidden;
+      padding-top: 0;
+      padding-bottom: 0;
+      margin-bottom: 0;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .interval-banner.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      max-height: 64px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px -6px rgba(16, 185, 129, 0.5);
+    }
+
+    /* ==========================================================================
+       Main Grid
+       ========================================================================== */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .card-metronome,
+      .card-calories {
+        grid-column: 1 / -1;
+      }
+    }
+
+    /* ==========================================================================
+       Calorie Burn Estimate Card
+       ========================================================================== */
+    .calorie-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .calorie-mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .cal-mode-btn {
+      min-height: 28px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .cal-mode-btn.active {
+      background: var(--accent);
+      color: #07131e;
+    }
+
+    [data-theme="light"] .cal-mode-btn.active {
+      color: #ffffff;
+    }
+
+    .cal-mode-btn:active {
+      transform: scale(0.95);
+    }
+
+    .calorie-rate-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent-beat-soft);
+      color: var(--accent-beat);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .calorie-inputs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 420px) {
+      .calorie-inputs {
+        gap: 8px;
+      }
+    }
+
+    .cal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .cal-field label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cal-input-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .cal-input {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-family: inherit;
+      outline: none;
+      padding: 0;
+    }
+
+    .cal-unit {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .cal-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cal-bar-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 84px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cal-bar-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .cal-bar-track {
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .cal-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-beat));
+      transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .cal-bar-value {
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-align: right;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .cal-helper {
+      margin-top: 14px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ==========================================================================
+       Cards
+       ========================================================================== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.15s ease;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Mute / Enable toggle pill inside card header */
+    .mute-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .mute-btn.on {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .mute-btn.off {
+      color: var(--text-muted);
+      opacity: 0.75;
+    }
+
+    .mute-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Interval flash animation */
+    @keyframes intervalFlash {
+      0% { background-color: var(--flash-bg); border-color: var(--flash-border); transform: scale(1.015); }
+      50% { background-color: var(--flash-bg); border-color: var(--flash-border); transform: scale(1); }
+      100% { background-color: var(--surface); border-color: var(--border); transform: scale(1); }
+    }
+
+    .card.flash {
+      animation: intervalFlash 0.65s ease-out 2;
+    }
+
+    /* Full screen edge pulse on interval hit */
+    .screen-pulse {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      border: 6px solid transparent;
+      z-index: 999;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+      opacity: 0;
+    }
+
+    .screen-pulse.active {
+      border-color: var(--success);
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       Stopwatch
+       ========================================================================== */
+    .stopwatch-display {
+      font-size: clamp(2.8rem, 11vw, 4rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-align: center;
+      line-height: 1.05;
+      padding: 10px 0 6px;
+    }
+
+    .stopwatch-sub {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* ==========================================================================
+       Interval Timer
+       ========================================================================== */
+    .interval-meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .round-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .interval-display {
+      font-size: clamp(2.8rem, 11vw, 4rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-align: center;
+      line-height: 1.05;
+      padding: 4px 0 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--surface-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.2s linear, background-color 0.25s ease;
+    }
+
+    .interval-config {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .time-input-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 10px;
+    }
+
+    .time-input-group label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .time-input {
+      width: 48px;
+      min-height: 36px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 800;
+      text-align: center;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .chip-btn:hover, .chip-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* ==========================================================================
+       Metronome
+       ========================================================================== */
+    .metronome-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .bpm-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .bpm-number {
+      font-size: clamp(3rem, 12vw, 4.5rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .bpm-unit {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* 4-beat visual indicator */
+    .beat-dots {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .beat-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--surface-elevated);
+      border: 2px solid var(--border);
+      transition: transform 0.08s ease-out, background-color 0.08s ease-out, border-color 0.08s ease-out, box-shadow 0.08s ease-out;
+    }
+
+    @media (min-width: 480px) {
+      .beat-dot {
+        width: 30px;
+        height: 30px;
+      }
+    }
+
+    .beat-dot.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      transform: scale(1.22);
+      box-shadow: 0 0 16px var(--accent-soft);
+    }
+
+    .beat-dot.active.accent {
+      background: var(--accent-beat);
+      border-color: var(--accent-beat);
+      transform: scale(1.3);
+      box-shadow: 0 0 18px var(--accent-beat-soft);
+    }
+
+    /* Slider + Fine-tune +/- Buttons */
+    .bpm-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .step-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 1.75rem;
+      font-weight: 600;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: var(--transition);
+    }
+
+    .step-btn:active {
+      transform: scale(0.92);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .slider-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--surface);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid var(--surface);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    .metronome-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .checkbox-label input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-beat);
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       Master Controls (Sticky bottom bar on mobile, normal on desktop)
+       ========================================================================== */
+    .master-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+    }
+
+    .master-controls-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .master-controls {
+        position: static;
+        padding: 20px 0 0;
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border-top: none;
+      }
+    }
+
+    .btn-primary {
+      flex: 1;
+      min-height: 58px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: var(--accent);
+      color: #07131e;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px -6px rgba(56, 189, 248, 0.5);
+      transition: var(--transition);
+    }
+
+    [data-theme="light"] .btn-primary {
+      color: #ffffff;
+      box-shadow: 0 8px 20px -6px rgba(2, 132, 199, 0.45);
+    }
+
+    .btn-primary.running {
+      background: var(--accent-beat);
+      color: #161005;
+      box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.45);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      min-width: 104px;
+      min-height: 58px;
+      padding: 0 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.96);
+      background: var(--surface-elevated);
+    }
+  </style>
+</head>
+<body>
+  <!-- Subtle full-screen green border flash on interval completion -->
+  <div id="screenPulse" class="screen-pulse" aria-hidden="true"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L19 21H5L12 2Z" />
+            <line x1="12" y1="18" x2="17" y2="9" />
+          </svg>
+        </div>
+        <h1>Step Tempo</h1>
+      </div>
+
+      <div class="header-actions">
+        <!-- Wake Lock Status / Manual Toggle -->
+        <button id="wakeLockBtn" class="pill-btn" type="button" title="Keep screen awake on mobile">
+          <span class="status-dot" id="wakeLockDot"></span>
+          <span id="wakeLockText">Wake Lock</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="themeBtn" class="pill-btn" type="button" aria-label="Toggle Dark and Light Mode">
+          <span id="themeIcon" aria-hidden="true">☀️</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Interval Alert Banner -->
+    <div id="intervalBanner" class="interval-banner" role="alert" aria-live="assertive">
+      <span>🔔</span>
+      <span id="intervalBannerText">Switch Lead Leg!</span>
+    </div>
+
+    <!-- Main 3-in-1 Grid -->
+    <main class="grid">
+      <!-- Metronome Card -->
+      <section class="card card-metronome" aria-labelledby="metronomeTitle">
+        <div class="card-header">
+          <div class="card-title" id="metronomeTitle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+            </svg>
+            Metronome
+          </div>
+          <button id="metronomeMuteBtn" class="mute-btn on" type="button" aria-pressed="true">
+            <span id="metronomeMuteIcon">🔊</span>
+            <span id="metronomeMuteText">Sound On</span>
+          </button>
+        </div>
+
+        <div class="metronome-top">
+          <div class="bpm-readout">
+            <span id="bpmValue" class="bpm-number tabular">100</span>
+            <span class="bpm-unit">BPM</span>
+          </div>
+
+          <div class="beat-dots" aria-label="Beat indicator">
+            <div class="beat-dot" data-beat="0"></div>
+            <div class="beat-dot" data-beat="1"></div>
+            <div class="beat-dot" data-beat="2"></div>
+            <div class="beat-dot" data-beat="3"></div>
+          </div>
+        </div>
+
+        <div class="bpm-controls">
+          <button id="bpmMinusBtn" class="step-btn" type="button" aria-label="Decrease BPM by 1">−</button>
+          <div class="slider-wrap">
+            <input id="bpmSlider" type="range" min="40" max="220" value="100" step="1" aria-label="BPM Slider" />
+          </div>
+          <button id="bpmPlusBtn" class="step-btn" type="button" aria-label="Increase BPM by 1">+</button>
+        </div>
+
+        <div class="metronome-options">
+          <label class="checkbox-label no-select">
+            <input id="accentCheckbox" type="checkbox" checked />
+            <span>Stress first beat (Beat 1)</span>
+          </label>
+
+          <div class="preset-row" style="margin-top:0;">
+            <button class="chip-btn" type="button" data-bpm="90">90</button>
+            <button class="chip-btn active" type="button" data-bpm="100">100</button>
+            <button class="chip-btn" type="button" data-bpm="110">110</button>
+            <button class="chip-btn" type="button" data-bpm="120">120</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stopwatch Card -->
+      <section class="card" aria-labelledby="stopwatchTitle">
+        <div class="card-header">
+          <div class="card-title" id="stopwatchTitle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/><line x1="10" y1="2" x2="14" y2="2"/>
+            </svg>
+            Stopwatch
+          </div>
+        </div>
+
+        <div id="stopwatchDisplay" class="stopwatch-display tabular">00:00:00</div>
+        <div class="stopwatch-sub">HH : MM : SS</div>
+      </section>
+
+      <!-- Interval Timer Card -->
+      <section id="intervalCard" class="card" aria-labelledby="intervalTitle">
+        <div class="card-header">
+          <div class="card-title" id="intervalTitle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            Interval Timer
+          </div>
+          <button id="intervalMuteBtn" class="mute-btn on" type="button" aria-pressed="true">
+            <span id="intervalMuteIcon">🔔</span>
+            <span id="intervalMuteText">Chime On</span>
+          </button>
+        </div>
+
+        <div class="interval-meta">
+          <span id="intervalRoundBadge" class="round-badge tabular">Interval 1</span>
+        </div>
+
+        <div id="intervalDisplay" class="interval-display tabular">05:00</div>
+
+        <div class="progress-track" aria-hidden="true">
+          <div id="intervalProgress" class="progress-fill"></div>
+        </div>
+
+        <div class="interval-config">
+          <div class="time-input-group">
+            <input id="intervalMinInput" class="time-input tabular" type="number" min="0" max="99" value="5" aria-label="Interval minutes" />
+            <label for="intervalMinInput">min</label>
+          </div>
+          <span style="font-weight:800; color:var(--text-muted);">:</span>
+          <div class="time-input-group">
+            <input id="intervalSecInput" class="time-input tabular" type="number" min="0" max="59" value="0" aria-label="Interval seconds" />
+            <label for="intervalSecInput">sec</label>
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <button class="chip-btn" type="button" data-interval="60">1m</button>
+          <button class="chip-btn" type="button" data-interval="180">3m</button>
+          <button class="chip-btn active" type="button" data-interval="300">5m</button>
+          <button class="chip-btn" type="button" data-interval="600">10m</button>
+        </div>
+      </section>
+
+      <!-- Calorie Burn Estimate Card -->
+      <section class="card card-calories" aria-labelledby="calorieTitle">
+        <div class="card-header">
+          <div class="card-title" id="calorieTitle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2c.5 4-3 6-3 10a5 5 0 0 0 10 0c0-2-1-4-2-5.5-.5 2-2 3-2 3s1-4-3-7.5z"/>
+            </svg>
+            Calorie Burn Estimate
+          </div>
+          <div class="calorie-header-right">
+            <div class="calorie-mode-toggle" role="group" aria-label="Calorie calculation mode">
+              <button id="calModeGrossBtn" class="cal-mode-btn active" type="button" aria-pressed="true">Gross</button>
+              <button id="calModeNetBtn" class="cal-mode-btn" type="button" aria-pressed="false">Net</button>
+            </div>
+            <span id="calorieRateBadge" class="calorie-rate-badge tabular">~0 kcal/hr</span>
+          </div>
+        </div>
+
+        <div class="calorie-inputs" aria-label="Calorie calculation inputs">
+          <div class="cal-field">
+            <label for="bodyMassInput">Body mass</label>
+            <div class="cal-input-row">
+              <input id="bodyMassInput" class="cal-input tabular" type="number" min="0" max="300" step="0.5" value="75" inputmode="decimal" />
+              <span class="cal-unit">kg</span>
+            </div>
+          </div>
+
+          <div class="cal-field">
+            <label for="addedWeightsInput">Weights</label>
+            <div class="cal-input-row">
+              <input id="addedWeightsInput" class="cal-input tabular" type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" />
+              <span class="cal-unit">kg</span>
+            </div>
+          </div>
+
+          <div class="cal-field">
+            <label for="stepHeightInput">Step height</label>
+            <div class="cal-input-row">
+              <input id="stepHeightInput" class="cal-input tabular" type="number" min="0" max="100" step="1" value="20" inputmode="decimal" />
+              <span class="cal-unit">cm</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-chart" aria-label="Estimated gross calories burnt by duration">
+          <div class="cal-bar-row">
+            <span class="cal-bar-label tabular">5m</span>
+            <div class="cal-bar-track"><div id="calBar5" class="cal-bar-fill"></div></div>
+            <span id="calVal5" class="cal-bar-value tabular">~0 kcal</span>
+          </div>
+          <div class="cal-bar-row">
+            <span class="cal-bar-label tabular">10m</span>
+            <div class="cal-bar-track"><div id="calBar10" class="cal-bar-fill"></div></div>
+            <span id="calVal10" class="cal-bar-value tabular">~0 kcal</span>
+          </div>
+          <div class="cal-bar-row">
+            <span class="cal-bar-label tabular">30m</span>
+            <div class="cal-bar-track"><div id="calBar30" class="cal-bar-fill"></div></div>
+            <span id="calVal30" class="cal-bar-value tabular">~0 kcal</span>
+          </div>
+          <div class="cal-bar-row">
+            <span class="cal-bar-label tabular">60m</span>
+            <div class="cal-bar-track"><div id="calBar60" class="cal-bar-fill"></div></div>
+            <span id="calVal60" class="cal-bar-value tabular">~0 kcal</span>
+          </div>
+        </div>
+
+        <div class="cal-helper">
+          <span id="calorieFormulaText">ACSM stepping formula · Gross (includes 3.5 resting MET) · 4 beats/step</span>
+          <span id="caloriePerMinText" class="tabular">~0.0 kcal/min</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Master Control Bar (Sticky bottom on mobile) -->
+    <div class="master-controls">
+      <div class="master-controls-inner">
+        <button id="startPauseBtn" class="btn-primary" type="button">
+          <span id="startPauseIcon">▶</span>
+          <span id="startPauseText">Start All</span>
+        </button>
+        <button id="resetBtn" class="btn-secondary" type="button">
+          <span>↺</span>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ======================================================================
+         State
+         ====================================================================== */
+      const state = {
+        isRunning: false,
+        bpm: 100,
+        stressFirstBeat: true,
+        metronomeEnabled: true,
+        intervalEnabled: true,
+
+        // Stopwatch (milliseconds elapsed)
+        elapsedMs: 0,
+        lastTickTime: null,
+
+        // Interval Timer
+        intervalDurationSec: 300, // default 5:00
+        intervalRemainingMs: 300 * 1000,
+        intervalRound: 1,
+        intervalNotificationTimeoutId: null,
+
+        // Metronome scheduler
+        audioCtx: null,
+        nextNoteTime: 0,
+        currentBeat: 0, // 0..3
+        schedulerTimerId: null,
+        uiRafId: null,
+
+        // Wake Lock
+        wakeLock: null,
+        wakeLockDesired: true,
+        wakeLockSupported: 'wakeLock' in navigator,
+
+        // Calorie Burn Inputs
+        bodyMassKg: 75,
+        addedWeightsKg: 0,
+        stepHeightCm: 20,
+        calorieMode: 'gross' // 'gross' | 'net'
+      };
+
+      /* ======================================================================
+         DOM References
+         ====================================================================== */
+      const el = {
+        themeBtn: document.getElementById('themeBtn'),
+        themeIcon: document.getElementById('themeIcon'),
+        themeLabel: document.getElementById('themeLabel'),
+
+        wakeLockBtn: document.getElementById('wakeLockBtn'),
+        wakeLockText: document.getElementById('wakeLockText'),
+
+        bpmValue: document.getElementById('bpmValue'),
+        bpmSlider: document.getElementById('bpmSlider'),
+        bpmMinusBtn: document.getElementById('bpmMinusBtn'),
+        bpmPlusBtn: document.getElementById('bpmPlusBtn'),
+        accentCheckbox: document.getElementById('accentCheckbox'),
+        beatDots: Array.from(document.querySelectorAll('.beat-dot')),
+        bpmPresets: Array.from(document.querySelectorAll('[data-bpm]')),
+        metronomeMuteBtn: document.getElementById('metronomeMuteBtn'),
+        metronomeMuteIcon: document.getElementById('metronomeMuteIcon'),
+        metronomeMuteText: document.getElementById('metronomeMuteText'),
+
+        stopwatchDisplay: document.getElementById('stopwatchDisplay'),
+
+        intervalCard: document.getElementById('intervalCard'),
+        intervalDisplay: document.getElementById('intervalDisplay'),
+        intervalProgress: document.getElementById('intervalProgress'),
+        intervalRoundBadge: document.getElementById('intervalRoundBadge'),
+        intervalMinInput: document.getElementById('intervalMinInput'),
+        intervalSecInput: document.getElementById('intervalSecInput'),
+        intervalPresets: Array.from(document.querySelectorAll('[data-interval]')),
+        intervalMuteBtn: document.getElementById('intervalMuteBtn'),
+        intervalMuteIcon: document.getElementById('intervalMuteIcon'),
+        intervalMuteText: document.getElementById('intervalMuteText'),
+        intervalBanner: document.getElementById('intervalBanner'),
+        intervalBannerText: document.getElementById('intervalBannerText'),
+        screenPulse: document.getElementById('screenPulse'),
+
+        startPauseBtn: document.getElementById('startPauseBtn'),
+        startPauseIcon: document.getElementById('startPauseIcon'),
+        startPauseText: document.getElementById('startPauseText'),
+        resetBtn: document.getElementById('resetBtn'),
+
+        bodyMassInput: document.getElementById('bodyMassInput'),
+        addedWeightsInput: document.getElementById('addedWeightsInput'),
+        stepHeightInput: document.getElementById('stepHeightInput'),
+        calModeGrossBtn: document.getElementById('calModeGrossBtn'),
+        calModeNetBtn: document.getElementById('calModeNetBtn'),
+        calorieFormulaText: document.getElementById('calorieFormulaText'),
+        calorieRateBadge: document.getElementById('calorieRateBadge'),
+        caloriePerMinText: document.getElementById('caloriePerMinText'),
+        calBars: {
+          5: document.getElementById('calBar5'),
+          10: document.getElementById('calBar10'),
+          30: document.getElementById('calBar30'),
+          60: document.getElementById('calBar60')
+        },
+        calVals: {
+          5: document.getElementById('calVal5'),
+          10: document.getElementById('calVal10'),
+          30: document.getElementById('calVal30'),
+          60: document.getElementById('calVal60')
+        }
+      };
+
+      /* ======================================================================
+         Theme Management (Default Dark, persisted in localStorage)
+         ====================================================================== */
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        try {
+          localStorage.setItem('stepTempoTheme', theme);
+        } catch (e) { /* ignore storage errors */ }
+
+        if (theme === 'dark') {
+          el.themeIcon.textContent = '☀️';
+          el.themeLabel.textContent = 'Light';
+        } else {
+          el.themeIcon.textContent = '🌙';
+          el.themeLabel.textContent = 'Dark';
+        }
+      }
+
+      const savedTheme = (() => {
+        try { return localStorage.getItem('stepTempoTheme') || 'dark'; }
+        catch (e) { return 'dark'; }
+      })();
+      applyTheme(savedTheme);
+
+      el.themeBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
+      /* ======================================================================
+         Screen Wake Lock API (keeps phone screen awake)
+         ====================================================================== */
+      function updateWakeLockUI() {
+        if (!state.wakeLockSupported) {
+          el.wakeLockBtn.classList.add('unsupported');
+          el.wakeLockBtn.classList.remove('active');
+          el.wakeLockText.textContent = 'No Wake Lock';
+          return;
+        }
+        if (state.wakeLock) {
+          el.wakeLockBtn.classList.add('active');
+          el.wakeLockText.textContent = 'Screen Awake';
+        } else if (state.wakeLockDesired) {
+          el.wakeLockBtn.classList.remove('active');
+          el.wakeLockText.textContent = 'Awake (Idle)';
+        } else {
+          el.wakeLockBtn.classList.remove('active');
+          el.wakeLockText.textContent = 'Auto-Dim On';
+        }
+      }
+
+      async function requestWakeLock() {
+        if (!state.wakeLockSupported || !state.wakeLockDesired) return;
+        if (document.visibilityState !== 'visible') return;
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          state.wakeLock.addEventListener('release', () => {
+            state.wakeLock = null;
+            updateWakeLockUI();
+          });
+        } catch (err) {
+          // Silently handle battery-saver or permission blocks
+          state.wakeLock = null;
+        }
+        updateWakeLockUI();
+      }
+
+      async function releaseWakeLock() {
+        if (state.wakeLock) {
+          try { await state.wakeLock.release(); } catch (e) {}
+          state.wakeLock = null;
+        }
+        updateWakeLockUI();
+      }
+
+      el.wakeLockBtn.addEventListener('click', () => {
+        if (!state.wakeLockSupported) return;
+        state.wakeLockDesired = !state.wakeLockDesired;
+        if (state.wakeLockDesired) {
+          requestWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+      });
+
+      // Re-acquire Wake Lock when returning to the tab
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.wakeLockDesired && state.isRunning) {
+          requestWakeLock();
+        }
+      });
+
+      updateWakeLockUI();
+
+      /* ======================================================================
+         Web Audio API (Metronome Tick & Interval Chime)
+         ====================================================================== */
+      function ensureAudioContext() {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          state.audioCtx = new AudioCtx();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+      }
+
+      // Crisp synthesized woodblock/click tick for the metronome
+      function playMetronomeClick(time, isAccent) {
+        if (!state.metronomeEnabled || !state.audioCtx) return;
+
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+
+        osc.type = isAccent ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(isAccent ? 1280 : 880, time);
+        osc.frequency.exponentialRampToValueAtTime(isAccent ? 600 : 420, time + 0.03);
+
+        const peak = isAccent ? 0.55 : 0.3;
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(peak, time + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.06);
+      }
+
+      // Pleasant ascending 3-note chime for Interval Timer completion
+      function playIntervalChime() {
+        if (!state.intervalEnabled || !state.audioCtx) return;
+
+        const now = state.audioCtx.currentTime;
+        const notes = [523.25, 659.25, 783.99]; // C5, E5, G5 major chord arpeggio
+
+        notes.forEach((freq, idx) => {
+          const start = now + idx * 0.14;
+          const osc = state.audioCtx.createOscillator();
+          const gain = state.audioCtx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.32, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
+
+          osc.connect(gain);
+          gain.connect(state.audioCtx.destination);
+
+          osc.start(start);
+          osc.stop(start + 0.6);
+        });
+      }
+
+      /* ======================================================================
+         Metronome Lookahead Scheduler (high accuracy)
+         ====================================================================== */
+      const LOOKAHEAD_MS = 25.0;
+      const SCHEDULE_AHEAD_SEC = 0.1;
+
+      function highlightBeatDot(beatIndex, isAccent) {
+        el.beatDots.forEach((dot, i) => {
+          dot.classList.remove('active', 'accent');
+          if (i === beatIndex) {
+            dot.classList.add('active');
+            if (isAccent) dot.classList.add('accent');
+          }
+        });
+      }
+
+      function clearBeatDots() {
+        el.beatDots.forEach(dot => dot.classList.remove('active', 'accent'));
+      }
+
+      function renderStopwatch() {
+        const totalSeconds = Math.floor(state.elapsedMs / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        el.stopwatchDisplay.textContent = [hours, minutes, seconds]
+          .map(value => String(value).padStart(2, '0'))
+          .join(':');
+      }
+
+      function renderInterval() {
+        const totalSeconds = Math.ceil(Math.max(0, state.intervalRemainingMs) / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        el.intervalDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        el.intervalRoundBadge.textContent = `Interval ${state.intervalRound}`;
+        const progress = state.intervalDurationSec > 0
+          ? state.intervalRemainingMs / (state.intervalDurationSec * 1000)
+          : 0;
+        el.intervalProgress.style.width = `${Math.max(0, Math.min(100, progress * 100))}%`;
+      }
+
+      function setIntervalDuration(durationSec) {
+        state.intervalDurationSec = Math.max(0, Math.min(99 * 60 + 59, Math.round(durationSec)));
+        state.intervalRemainingMs = state.intervalDurationSec * 1000;
+        el.intervalMinInput.value = Math.floor(state.intervalDurationSec / 60);
+        el.intervalSecInput.value = state.intervalDurationSec % 60;
+        el.intervalPresets.forEach(button => {
+          button.classList.toggle('active', Number(button.dataset.interval) === state.intervalDurationSec);
+        });
+        renderInterval();
+      }
+
+      function notifyIntervalComplete() {
+        playIntervalChime();
+        el.intervalBanner.classList.add('show');
+        el.intervalCard.classList.remove('flash');
+        el.screenPulse.classList.remove('active');
+        void el.intervalCard.offsetWidth;
+        el.intervalCard.classList.add('flash');
+        el.screenPulse.classList.add('active');
+        clearTimeout(state.intervalNotificationTimeoutId);
+        state.intervalNotificationTimeoutId = setTimeout(() => {
+          el.intervalBanner.classList.remove('show');
+          el.intervalCard.classList.remove('flash');
+          el.screenPulse.classList.remove('active');
+          state.intervalNotificationTimeoutId = null;
+        }, 1300);
+      }
+
+      function tick() {
+        if (!state.isRunning) return;
+
+        const now = performance.now();
+        const delta = now - state.lastTickTime;
+        state.lastTickTime = now;
+        state.elapsedMs += delta;
+
+        if (state.intervalDurationSec > 0) {
+          state.intervalRemainingMs -= delta;
+          while (state.intervalRemainingMs <= 0) {
+            state.intervalRemainingMs += state.intervalDurationSec * 1000;
+            state.intervalRound += 1;
+            notifyIntervalComplete();
+          }
+        }
+
+        renderStopwatch();
+        renderInterval();
+        state.uiRafId = requestAnimationFrame(tick);
+      }
+
+      function scheduleNote(beatIndex, time) {
+        const isAccent = beatIndex === 0 && state.stressFirstBeat;
+        playMetronomeClick(time, isAccent);
+
+        // Sync visual dot precisely with audio timestamp
+        const delayMs = Math.max(0, (time - state.audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+          if (state.isRunning) {
+            highlightBeatDot(beatIndex, isAccent);
+          }
+        }, delayMs);
+      }
+
+      function metronomeScheduler() {
+        if (!state.isRunning || !state.audioCtx) return;
+
+        while (state.nextNoteTime < state.audioCtx.currentTime + SCHEDULE_AHEAD_SEC) {
+          scheduleNote(state.currentBeat, state.nextNoteTime);
+
+          const secondsPerBeat = 60.0 / state.bpm;
+          state.nextNoteTime += secondsPerBeat;
+          state.currentBeat = (state.currentBeat + 1) % 4;
+        }
+      }
+
+      function setBpm(newBpm) {
+        const clamped = Math.max(40, Math.min(220, Math.round(newBpm)));
+        state.bpm = clamped;
+        el.bpmValue.textContent = clamped;
+        el.bpmSlider.value = clamped;
+
+        el.bpmPresets.forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.bpm) === clamped);
+        });
+
+        renderCalories();
+      }
+
+      el.bpmSlider.addEventListener('input', (e) => setBpm(Number(e.target.value)));
+      el.bpmMinusBtn.addEventListener('click', () => setBpm(state.bpm - 1));
+      el.bpmPlusBtn.addEventListener('click', () => setBpm(state.bpm + 1));
+      el.accentCheckbox.addEventListener('change', (e) => {
+        state.stressFirstBeat = e.target.checked;
+      });
+
+      el.bpmPresets.forEach(btn => {
+        btn.addEventListener('click', () => setBpm(Number(btn.dataset.bpm)));
+      });
+
+      el.metronomeMuteBtn.addEventListener('click', () => {
+        state.metronomeEnabled = !state.metronomeEnabled;
+        el.metronomeMuteBtn.classList.toggle('on', state.metronomeEnabled);
+        el.metronomeMuteBtn.classList.toggle('off', !state.metronomeEnabled);
+        el.metronomeMuteBtn.setAttribute('aria-pressed', String(state.metronomeEnabled));
+        el.metronomeMuteIcon.textContent = state.metronomeEnabled ? '🔊' : '🔇';
+        el.metronomeMuteText.textContent = state.metronomeEnabled ? 'Sound On' : 'Muted';
+      });
+
+      el.intervalMuteBtn.addEventListener('click', () => {
+        state.intervalEnabled = !state.intervalEnabled;
+        el.intervalMuteBtn.classList.toggle('on', state.intervalEnabled);
+        el.intervalMuteBtn.classList.toggle('off', !state.intervalEnabled);
+        el.intervalMuteBtn.setAttribute('aria-pressed', String(state.intervalEnabled));
+        el.intervalMuteIcon.textContent = state.intervalEnabled ? '🔔' : '🔕';
+        el.intervalMuteText.textContent = state.intervalEnabled ? 'Chime On' : 'Chime Off';
+      });
+
+      el.intervalPresets.forEach(button => {
+        button.addEventListener('click', () => setIntervalDuration(Number(button.dataset.interval)));
+      });
+
+      function updateIntervalFromInputs() {
+        const minutes = Math.max(0, Math.min(99, Number(el.intervalMinInput.value) || 0));
+        const seconds = Math.max(0, Math.min(59, Number(el.intervalSecInput.value) || 0));
+        setIntervalDuration(minutes * 60 + seconds);
+      }
+
+      el.intervalMinInput.addEventListener('input', updateIntervalFromInputs);
+      el.intervalSecInput.addEventListener('input', updateIntervalFromInputs);
+
+      /* ======================================================================
+         Calorie Burn Estimate (ACSM Stepping Equation)
+         ====================================================================== */
+      function loadCalorieSettings() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('stepTempoCalorieSettings') || '{}');
+          if (typeof saved.bodyMassKg === 'number' && !isNaN(saved.bodyMassKg)) {
+            state.bodyMassKg = Math.max(0, saved.bodyMassKg);
+          }
+          if (typeof saved.addedWeightsKg === 'number' && !isNaN(saved.addedWeightsKg)) {
+            state.addedWeightsKg = Math.max(0, saved.addedWeightsKg);
+          }
+          if (typeof saved.stepHeightCm === 'number' && !isNaN(saved.stepHeightCm)) {
+            state.stepHeightCm = Math.max(0, saved.stepHeightCm);
+          }
+          if (saved.calorieMode === 'gross' || saved.calorieMode === 'net') {
+            state.calorieMode = saved.calorieMode;
+          }
+        } catch (e) { /* ignore storage errors */ }
+
+        el.bodyMassInput.value = state.bodyMassKg;
+        el.addedWeightsInput.value = state.addedWeightsKg;
+        el.stepHeightInput.value = state.stepHeightCm;
+        updateCalorieModeUI();
+      }
+
+      function saveCalorieSettings() {
+        try {
+          localStorage.setItem('stepTempoCalorieSettings', JSON.stringify({
+            bodyMassKg: state.bodyMassKg,
+            addedWeightsKg: state.addedWeightsKg,
+            stepHeightCm: state.stepHeightCm,
+            calorieMode: state.calorieMode
+          }));
+        } catch (e) { /* ignore storage errors */ }
+      }
+
+      function updateCalorieModeUI() {
+        const isGross = state.calorieMode === 'gross';
+        el.calModeGrossBtn.classList.toggle('active', isGross);
+        el.calModeGrossBtn.setAttribute('aria-pressed', String(isGross));
+        el.calModeNetBtn.classList.toggle('active', !isGross);
+        el.calModeNetBtn.setAttribute('aria-pressed', String(!isGross));
+
+        el.calorieFormulaText.textContent = isGross
+          ? 'ACSM stepping formula · Gross (includes 3.5 resting MET) · 4 beats/step'
+          : 'ACSM stepping formula · Net (above rest, −3.5 MET) · 4 beats/step';
+      }
+
+      function setCalorieMode(mode) {
+        state.calorieMode = mode === 'net' ? 'net' : 'gross';
+        updateCalorieModeUI();
+        saveCalorieSettings();
+        renderCalories();
+      }
+
+      function renderCalories() {
+        const f = state.bpm / 4; // steps per minute (4-beat up-up-down-down cycle)
+        const H = Math.max(0, state.stepHeightCm) / 100; // step height in meters
+        const restingTerm = state.calorieMode === 'gross' ? 3.5 : 0;
+        const vo2 = (0.2 * f) + (1.33 * 1.8 * H * f) + restingTerm; // mL/kg/min
+        const totalMass = Math.max(0, state.bodyMassKg + state.addedWeightsKg);
+        const kcalPerMin = (vo2 * totalMass) / 200; // kcal/min
+        const kcalPerHr = kcalPerMin * 60;
+
+        el.calorieRateBadge.textContent = `~${Math.round(kcalPerHr)} kcal/hr`;
+        el.caloriePerMinText.textContent = `~${kcalPerMin.toFixed(1)} kcal/min`;
+
+        const durations = [5, 10, 30, 60];
+        durations.forEach((mins) => {
+          const kcal = kcalPerMin * mins;
+          const pct = kcalPerHr > 0 ? (kcal / kcalPerHr) * 100 : 0;
+          el.calVals[mins].textContent = `~${Math.round(kcal)} kcal`;
+          el.calBars[mins].style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        });
+      }
+
+      function handleCalorieInputChange() {
+        const bodyMass = parseFloat(el.bodyMassInput.value);
+        const addedWeights = parseFloat(el.addedWeightsInput.value);
+        const stepHeight = parseFloat(el.stepHeightInput.value);
+
+        state.bodyMassKg = isNaN(bodyMass) ? 0 : Math.max(0, bodyMass);
+        state.addedWeightsKg = isNaN(addedWeights) ? 0 : Math.max(0, addedWeights);
+        state.stepHeightCm = isNaN(stepHeight) ? 0 : Math.max(0, stepHeight);
+
+        saveCalorieSettings();
+        renderCalories();
+      }
+
+      el.calModeGrossBtn.addEventListener('click', () => setCalorieMode('gross'));
+      el.calModeNetBtn.addEventListener('click', () => setCalorieMode('net'));
+      el.bodyMassInput.addEventListener('input', handleCalorieInputChange);
+      el.addedWeightsInput.addEventListener('input', handleCalorieInputChange);
+      el.stepHeightInput.addEventListener('input', handleCalorieInputChange);
+
+      /* ======================================================================
+         Master Start / Pause / Reset Controls
+         ====================================================================== */
+      function startAll() {
+        ensureAudioContext();
+        if (state.wakeLockDesired) requestWakeLock();
+
+        state.isRunning = true;
+        state.lastTickTime = performance.now();
+
+        // Start metronome scheduler
+        state.nextNoteTime = state.audioCtx.currentTime + 0.05;
+        state.schedulerTimerId = setInterval(metronomeScheduler, LOOKAHEAD_MS);
+
+        // Start stopwatch & interval loop
+        state.uiRafId = requestAnimationFrame(tick);
+
+        // Update UI button
+        el.startPauseBtn.classList.add('running');
+        el.startPauseIcon.textContent = '⏸';
+        el.startPauseText.textContent = 'Pause';
+      }
+
+      function pauseAll() {
+        state.isRunning = false;
+
+        clearInterval(state.schedulerTimerId);
+        state.schedulerTimerId = null;
+
+        if (state.uiRafId) {
+          cancelAnimationFrame(state.uiRafId);
+          state.uiRafId = null;
+        }
+
+        clearBeatDots();
+
+        // Update UI button
+        el.startPauseBtn.classList.remove('running');
+        el.startPauseIcon.textContent = '▶';
+        el.startPauseText.textContent = 'Resume';
+      }
+
+      function resetAll() {
+        pauseAll();
+
+        state.elapsedMs = 0;
+        state.currentBeat = 0;
+        state.intervalRound = 1;
+        state.intervalRemainingMs = state.intervalDurationSec * 1000;
+
+        clearTimeout(state.intervalNotificationTimeoutId);
+        state.intervalNotificationTimeoutId = null;
+        el.intervalBanner.classList.remove('show');
+        el.intervalCard.classList.remove('flash');
+        el.screenPulse.classList.remove('active');
+        el.startPauseText.textContent = 'Start All';
+
+        renderStopwatch();
+        renderInterval();
+      }
+
+      el.startPauseBtn.addEventListener('click', () => {
+        if (state.isRunning) {
+          pauseAll();
+        } else {
+          startAll();
+        }
+      });
+
+      el.resetBtn.addEventListener('click', resetAll);
+
+      // Initial render
+      loadCalorieSettings();
+      renderCalories();
+      renderStopwatch();
+      renderInterval();
+    })();
+  </script>
+</body>
+</html>
